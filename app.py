@@ -243,7 +243,7 @@ class PenalizeBody(BaseModel):
     points: int
 
 
-ALLOWED_PENALTY_POINTS = {50, 70, 100}
+ALLOWED_PENALTY_POINTS = {20, 50, 70, 100}
 
 
 @app.post("/api/player/penalize")
