@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>משחק תשובות משפחתי</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app">
+    <h1>🎉 משחק תשובות משפחתי</h1>
+    <div class="subtitle">מסך שחקן</div>
+
+    <div id="join-card" class="card">
+      <div id="join-error" class="error-msg"></div>
+      <input id="name-input" type="text" placeholder="השם שלך" maxlength="30">
+      <button id="join-btn">הצטרף/י למשחק</button>
+    </div>
+
+    <div id="game-card" class="card hidden">
+      <div class="status-line" id="player-name-line"></div>
+      <div id="error-msg" class="error-msg"></div>
+
+      <div id="waiting-view" class="waiting-msg hidden">
+        <span class="big-emoji">⏳</span>
+        מחכים שהמנחה יתחיל סבב
+        <div class="dots-row"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      </div>
+
+      <div id="open-view" class="hidden">
+        <div class="question" id="question-text"></div>
+
+        <div id="answer-form">
+          <input id="answer-input" type="text" placeholder="התשובה שלך" maxlength="100">
+          <button id="answer-btn">שלח/י תשובה</button>
+        </div>
+
+        <div id="answered-view" class="waiting-msg hidden">
+          <span class="big-emoji">🤔</span>
+          התשובה נשלחה! מחכים לשאר השחקנים
+          <div class="dots-row"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+          <div class="progress-track"><div class="progress-fill" id="answer-progress-fill" style="width:0%"></div></div>
+          <div class="status-line" id="answer-count-line"></div>
+        </div>
+      </div>
+
+      <div id="closed-view" class="hidden">
+        <div class="question question-recap" id="closed-question-text"></div>
+
+        <h3>🏆 ניקוד הסבב</h3>
+        <table>
+          <thead>
+            <tr><th>תשובה</th><th>ניקוד</th><th>מי ענה</th></tr>
+          </thead>
+          <tbody id="round-groups-body"></tbody>
+        </table>
+
+        <h3>📊 ניקוד מצטבר</h3>
+        <table>
+          <thead>
+            <tr><th>שם</th><th>סה"כ</th></tr>
+          </thead>
+          <tbody id="totals-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="confetti-container" id="confetti-container"></div>
+
+  <script src="/static/player.js"></script>
+</body>
+</html>

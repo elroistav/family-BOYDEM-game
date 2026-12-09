@@ -1,0 +1,256 @@
+import os
+import secrets
+import unicodedata
+from typing import Optional
+
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+HOST_KEY = os.environ.get("HOST_KEY", "changeme")
+
+app = FastAPI()
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# --- in-memory game state (single room, single host, single process) ---
+players: dict[str, str] = {}          # player_id -> name
+total_scores: dict[str, int] = {}     # player_id -> cumulative score
+
+game = {
+    "status": "waiting",   # waiting | open | closed
+    "round_id": 0,
+    "question": None,
+    "answers": {},         # player_id -> text (current round only)
+    "round_points": {},    # player_id -> points (set on close)
+    "round_groups": [],    # cached merged-answer groups (set on close)
+}
+
+
+def require_host(x_host_key: Optional[str]):
+    if not x_host_key or x_host_key != HOST_KEY:
+        raise HTTPException(status_code=401, detail="מפתח מנחה שגוי")
+
+
+def build_state(player_id: Optional[str]):
+    state = {
+        "status": game["status"],
+        "round_id": game["round_id"],
+        "question": game["question"],
+        "answer_count": len(game["answers"]),
+        "players_joined": len(players),
+        "answered": bool(player_id) and player_id in game["answers"],
+        "known_player": (not player_id) or (player_id in players),
+        "players": sorted(
+            ({"player_id": pid, "name": name, "total_score": total_scores.get(pid, 0)}
+             for pid, name in players.items()),
+            key=lambda p: p["name"],
+        ),
+        "round_groups": None,
+        "totals": None,
+    }
+    if game["status"] == "closed":
+        state["round_groups"] = game["round_groups"]
+
+        totals = [
+            {"player_id": pid, "name": name, "total_score": total_scores.get(pid, 0)}
+            for pid, name in players.items()
+        ]
+        totals.sort(key=lambda t: (-t["total_score"], t["name"]))
+        state["totals"] = totals
+    return state
+
+
+def longest_common_substring_len(a: str, b: str) -> int:
+    m, n = len(a), len(b)
+    if m == 0 or n == 0:
+        return 0
+    prev = [0] * (n + 1)
+    best = 0
+    for i in range(1, m + 1):
+        curr = [0] * (n + 1)
+        for j in range(1, n + 1):
+            if a[i - 1] == b[j - 1]:
+                curr[j] = prev[j - 1] + 1
+                best = max(best, curr[j])
+        prev = curr
+    return best
+
+
+FUZZY_MATCH_MIN_LEN = 4
+
+
+def texts_fuzzy_match(a: str, b: str) -> bool:
+    a_norm = unicodedata.normalize("NFC", a)
+    b_norm = unicodedata.normalize("NFC", b)
+    return longest_common_substring_len(a_norm, b_norm) >= FUZZY_MATCH_MIN_LEN
+
+
+NAME_MAX_LEN = 30
+QUESTION_MAX_LEN = 200
+ANSWER_MAX_LEN = 100
+
+
+class JoinBody(BaseModel):
+    name: str = Field(max_length=NAME_MAX_LEN)
+
+
+class RoundStartBody(BaseModel):
+    question: str = Field(max_length=QUESTION_MAX_LEN)
+
+
+class AnswerBody(BaseModel):
+    player_id: str
+    round_id: int
+    text: str = Field(max_length=ANSWER_MAX_LEN)
+
+
+@app.get("/")
+async def player_page():
+    return FileResponse("static/index.html")
+
+
+@app.get("/host")
+async def host_page():
+    return FileResponse("static/host.html")
+
+
+@app.post("/api/join")
+async def join(body: JoinBody):
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="שם לא יכול להיות ריק")
+    player_id = secrets.token_hex(8)
+    players[player_id] = name
+    total_scores.setdefault(player_id, 0)
+    return {"player_id": player_id}
+
+
+@app.get("/api/state")
+async def get_state(player_id: Optional[str] = None):
+    return build_state(player_id)
+
+
+@app.post("/api/host/check")
+async def host_check(x_host_key: Optional[str] = Header(default=None)):
+    require_host(x_host_key)
+    return {"ok": True}
+
+
+@app.post("/api/round/start")
+async def round_start(body: RoundStartBody, x_host_key: Optional[str] = Header(default=None)):
+    require_host(x_host_key)
+    question = body.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="שאלה לא יכולה להיות ריקה")
+    game["round_id"] += 1
+    game["question"] = question
+    game["status"] = "open"
+    game["answers"] = {}
+    game["round_points"] = {}
+    game["round_groups"] = []
+    return build_state(None)
+
+
+@app.post("/api/answer")
+async def answer(body: AnswerBody):
+    if body.player_id not in players:
+        raise HTTPException(status_code=400, detail="שחקן לא מזוהה")
+    if game["status"] != "open" or body.round_id != game["round_id"]:
+        raise HTTPException(status_code=409, detail="הסבב אינו פתוח")
+    if body.player_id in game["answers"]:
+        raise HTTPException(status_code=409, detail="כבר נשלחה תשובה בסבב הזה")
+    if not body.text.strip():
+        raise HTTPException(status_code=400, detail="תשובה לא יכולה להיות ריקה")
+    game["answers"][body.player_id] = body.text
+    return build_state(body.player_id)
+
+
+POINTS_BY_MATCH_COUNT = {1: 100, 2: 80, 3: 70, 4: 60}
+
+
+def points_for_match_count(count: int) -> int:
+    return POINTS_BY_MATCH_COUNT.get(count, 50)
+
+
+@app.post("/api/round/close")
+async def round_close(x_host_key: Optional[str] = Header(default=None)):
+    require_host(x_host_key)
+    if game["status"] == "open":
+        answers = game["answers"]
+        unique_texts = sorted(set(answers.values()))
+
+        parent = {text: text for text in unique_texts}
+
+        def find(x: str) -> str:
+            while parent[x] != x:
+                x = parent[x]
+            return x
+
+        def union(x: str, y: str):
+            rx, ry = find(x), find(y)
+            if rx != ry:
+                parent[rx] = ry
+
+        for i in range(len(unique_texts)):
+            for j in range(i + 1, len(unique_texts)):
+                if texts_fuzzy_match(unique_texts[i], unique_texts[j]):
+                    union(unique_texts[i], unique_texts[j])
+
+        pids_by_root: dict[str, list[str]] = {}
+        for pid, text in answers.items():
+            root = find(text)
+            pids_by_root.setdefault(root, []).append(pid)
+
+        round_points = {}
+        round_groups = []
+        for root, pids in pids_by_root.items():
+            points = points_for_match_count(len(pids))
+            for pid in pids:
+                round_points[pid] = points
+                total_scores[pid] = total_scores.get(pid, 0) + points
+            group_texts = sorted({answers[pid] for pid in pids})
+            round_groups.append({
+                "text": " / ".join(group_texts),
+                "round_points": points,
+                "players": [players.get(pid, "?") for pid in pids],
+            })
+        round_groups.sort(key=lambda g: (-g["round_points"], g["text"]))
+
+        game["round_points"] = round_points
+        game["round_groups"] = round_groups
+        game["status"] = "closed"
+    return build_state(None)
+
+
+@app.post("/api/game/reset")
+async def game_reset(x_host_key: Optional[str] = Header(default=None)):
+    require_host(x_host_key)
+    players.clear()
+    total_scores.clear()
+    game["status"] = "waiting"
+    game["round_id"] = 0
+    game["question"] = None
+    game["answers"] = {}
+    game["round_points"] = {}
+    game["round_groups"] = []
+    return build_state(None)
+
+
+class PenalizeBody(BaseModel):
+    player_id: str
+    points: int
+
+
+ALLOWED_PENALTY_POINTS = {50, 70, 100}
+
+
+@app.post("/api/player/penalize")
+async def penalize_player(body: PenalizeBody, x_host_key: Optional[str] = Header(default=None)):
+    require_host(x_host_key)
+    if body.player_id not in players:
+        raise HTTPException(status_code=400, detail="שחקן לא נמצא")
+    if body.points not in ALLOWED_PENALTY_POINTS:
+        raise HTTPException(status_code=400, detail="ניקוד הענשה לא חוקי")
+    total_scores[body.player_id] = max(0, total_scores.get(body.player_id, 0) - body.points)
+    return build_state(None)

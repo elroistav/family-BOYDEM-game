@@ -1,0 +1,269 @@
+(function () {
+  const joinCard = document.getElementById("join-card");
+  const joinError = document.getElementById("join-error");
+  const nameInput = document.getElementById("name-input");
+  const joinBtn = document.getElementById("join-btn");
+
+  const gameCard = document.getElementById("game-card");
+  const playerNameLine = document.getElementById("player-name-line");
+  const errorMsg = document.getElementById("error-msg");
+
+  const waitingView = document.getElementById("waiting-view");
+  const openView = document.getElementById("open-view");
+  const closedView = document.getElementById("closed-view");
+
+  const questionText = document.getElementById("question-text");
+  const answerForm = document.getElementById("answer-form");
+  const answerInput = document.getElementById("answer-input");
+  const answerBtn = document.getElementById("answer-btn");
+  const answeredView = document.getElementById("answered-view");
+  const answerCountLine = document.getElementById("answer-count-line");
+  const answerProgressFill = document.getElementById("answer-progress-fill");
+
+  const closedQuestionText = document.getElementById("closed-question-text");
+  const roundGroupsBody = document.getElementById("round-groups-body");
+  const totalsBody = document.getElementById("totals-body");
+  const confettiContainer = document.getElementById("confetti-container");
+
+  let playerId = localStorage.getItem("player_id");
+  let playerName = localStorage.getItem("player_name");
+  let lastKnownRoundId = null;
+  let lastRenderedClosedKey = null;
+  let lastTotalsSignature = null;
+  let submitting = false;
+
+  const MEDALS = ["🥇", "🥈", "🥉"];
+
+  function showJoinScreen() {
+    joinCard.classList.remove("hidden");
+    gameCard.classList.add("hidden");
+  }
+
+  function errorDetailText(data, fallback) {
+    if (Array.isArray(data.detail)) {
+      return "קלט לא חוקי (ייתכן שהטקסט ארוך מדי)";
+    }
+    return data.detail || fallback;
+  }
+
+  function forgetPlayer() {
+    localStorage.removeItem("player_id");
+    localStorage.removeItem("player_name");
+    playerId = null;
+    playerName = null;
+    lastKnownRoundId = null;
+    lastRenderedClosedKey = null;
+    lastTotalsSignature = null;
+  }
+
+  function showGameScreen() {
+    joinCard.classList.add("hidden");
+    gameCard.classList.remove("hidden");
+    playerNameLine.textContent = "שלום, " + playerName;
+  }
+
+  function burstConfetti() {
+    const colors = ["#ff9ecb", "#8aa0ff", "#ffd76e", "#7bdfa0", "#ff8a80"];
+    for (let i = 0; i < 28; i++) {
+      const piece = document.createElement("div");
+      piece.className = "confetti-piece";
+      piece.style.left = Math.random() * 100 + "%";
+      piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+      piece.style.animationDuration = 1.1 + Math.random() * 0.7 + "s";
+      piece.style.animationDelay = Math.random() * 0.3 + "s";
+      confettiContainer.appendChild(piece);
+    }
+    setTimeout(() => {
+      confettiContainer.innerHTML = "";
+    }, 2200);
+  }
+
+  async function join() {
+    const name = nameInput.value.trim();
+    joinError.textContent = "";
+    if (!name) {
+      joinError.textContent = "נא להזין שם";
+      return;
+    }
+    try {
+      const res = await fetch("/api/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        joinError.textContent = errorDetailText(data, "שגיאה בהצטרפות");
+        return;
+      }
+      const data = await res.json();
+      playerId = data.player_id;
+      playerName = name;
+      localStorage.setItem("player_id", playerId);
+      localStorage.setItem("player_name", playerName);
+      showGameScreen();
+      poll();
+    } catch (e) {
+      joinError.textContent = "שגיאת תקשורת עם השרת";
+    }
+  }
+
+  async function submitAnswer(roundId) {
+    const text = answerInput.value;
+    if (!text.trim() || submitting) return;
+    submitting = true;
+    answerBtn.disabled = true;
+    errorMsg.textContent = "";
+    try {
+      const res = await fetch("/api/answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ player_id: playerId, round_id: roundId, text: text }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        errorMsg.textContent = errorDetailText(data, "שגיאה בשליחת תשובה");
+      }
+    } catch (e) {
+      errorMsg.textContent = "שגיאת תקשורת עם השרת";
+    } finally {
+      submitting = false;
+      answerBtn.disabled = false;
+      await poll();
+    }
+  }
+
+  function renderRoundGroups(groups) {
+    roundGroupsBody.innerHTML = "";
+    const maxPoints = groups.reduce((m, g) => Math.max(m, g.round_points), 0);
+    groups.forEach((g, i) => {
+      const tr = document.createElement("tr");
+      tr.style.animationDelay = i * 0.06 + "s";
+      if (g.players.includes(playerName)) {
+        tr.classList.add("own-row");
+      }
+
+      const textTd = document.createElement("td");
+      textTd.textContent = (g.round_points === maxPoints ? "👑 " : "") + g.text;
+
+      const pointsTd = document.createElement("td");
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = g.round_points;
+      pointsTd.appendChild(badge);
+
+      const playersTd = document.createElement("td");
+      playersTd.textContent = g.players.join(", ");
+
+      tr.appendChild(textTd);
+      tr.appendChild(pointsTd);
+      tr.appendChild(playersTd);
+      roundGroupsBody.appendChild(tr);
+    });
+  }
+
+  function renderTotals(totals) {
+    totalsBody.innerHTML = "";
+    totals.forEach((t, i) => {
+      const tr = document.createElement("tr");
+      tr.style.animationDelay = i * 0.06 + "s";
+      if (t.name === playerName) {
+        tr.classList.add("own-row");
+      }
+
+      const nameTd = document.createElement("td");
+      nameTd.textContent = (MEDALS[i] ? MEDALS[i] + " " : "") + t.name;
+
+      const totalTd = document.createElement("td");
+      totalTd.textContent = t.total_score;
+
+      tr.appendChild(nameTd);
+      tr.appendChild(totalTd);
+      totalsBody.appendChild(tr);
+    });
+  }
+
+  async function poll() {
+    if (!playerId) return;
+    try {
+      const res = await fetch("/api/state?player_id=" + encodeURIComponent(playerId));
+      const state = await res.json();
+
+      if (!state.known_player) {
+        forgetPlayer();
+        joinError.textContent = "המשחק התחיל מחדש, יש להצטרף שוב";
+        showJoinScreen();
+        return;
+      }
+
+      const self = (state.players || []).find((p) => p.player_id === playerId);
+      playerNameLine.textContent = "שלום, " + playerName + " · ניקוד: " + (self ? self.total_score : 0);
+
+      waitingView.classList.add("hidden");
+      openView.classList.add("hidden");
+      closedView.classList.add("hidden");
+
+      if (lastKnownRoundId !== null && lastKnownRoundId !== state.round_id) {
+        answerInput.value = "";
+      }
+      lastKnownRoundId = state.round_id;
+
+      if (state.status === "waiting") {
+        waitingView.classList.remove("hidden");
+        lastRenderedClosedKey = null;
+        lastTotalsSignature = null;
+      } else if (state.status === "open") {
+        openView.classList.remove("hidden");
+        questionText.textContent = state.question;
+        if (state.answered) {
+          answerForm.classList.add("hidden");
+          answeredView.classList.remove("hidden");
+          answerCountLine.textContent = "ענו עד כה: " + state.answer_count + " מתוך " + state.players_joined;
+          const pct = state.players_joined > 0 ? (state.answer_count / state.players_joined) * 100 : 0;
+          answerProgressFill.style.width = pct + "%";
+        } else {
+          answerForm.classList.remove("hidden");
+          answeredView.classList.add("hidden");
+        }
+      } else if (state.status === "closed") {
+        closedView.classList.remove("hidden");
+        closedQuestionText.textContent = state.question;
+
+        const closedKey = state.round_id + ":" + state.status;
+        if (closedKey !== lastRenderedClosedKey) {
+          lastRenderedClosedKey = closedKey;
+          renderRoundGroups(state.round_groups || []);
+          burstConfetti();
+        }
+
+        const totalsSignature = JSON.stringify(state.totals || []);
+        if (totalsSignature !== lastTotalsSignature) {
+          lastTotalsSignature = totalsSignature;
+          renderTotals(state.totals || []);
+        }
+      }
+    } catch (e) {
+      // ignore transient network errors during polling
+    }
+  }
+
+  joinBtn.addEventListener("click", join);
+  nameInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") join();
+  });
+  answerBtn.addEventListener("click", () => submitAnswer(lastKnownRoundId));
+  answerInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitAnswer(lastKnownRoundId);
+  });
+
+  if (playerId && playerName) {
+    showGameScreen();
+    poll();
+  } else {
+    showJoinScreen();
+  }
+
+  setInterval(() => {
+    if (playerId) poll();
+  }, 1000);
+})();

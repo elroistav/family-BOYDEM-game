@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+*.env
+HOST_KEY
+cloudflared.log
+.venv/
+venv/

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>מנחה - משחק תשובות משפחתי</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app">
+    <h1>🎮 משחק תשובות משפחתי</h1>
+    <div class="subtitle">מסך מנחה</div>
+
+    <div id="key-card" class="card">
+      <div id="key-error" class="error-msg"></div>
+      <input id="key-input" type="text" placeholder="מפתח מנחה (HOST_KEY)">
+      <button id="key-btn">כניסה</button>
+    </div>
+
+    <div id="host-card" class="card hidden">
+      <div id="error-msg" class="error-msg"></div>
+      <div class="status-line" id="status-line"></div>
+
+      <div id="start-view">
+        <textarea id="question-input" placeholder="כתוב/כתבי שאלה לסבב..." maxlength="200"></textarea>
+        <button id="start-btn">🚀 פתח סבב</button>
+      </div>
+
+      <div id="open-view" class="hidden">
+        <div class="question" id="question-text"></div>
+        <div class="progress-track"><div class="progress-fill" id="host-progress-fill" style="width:0%"></div></div>
+        <div class="status-line" id="answer-count-line"></div>
+        <button id="close-btn">🔒 סגור סבב וחשב ניקוד</button>
+      </div>
+
+      <div id="closed-view" class="hidden">
+        <div class="question question-recap" id="closed-question-text"></div>
+
+        <h3>🏆 ניקוד הסבב</h3>
+        <table>
+          <thead>
+            <tr><th>תשובה</th><th>ניקוד</th><th>מי ענה</th></tr>
+          </thead>
+          <tbody id="round-groups-body"></tbody>
+        </table>
+
+        <h3>📊 ניקוד מצטבר</h3>
+        <table>
+          <thead>
+            <tr><th>שם</th><th>סה"כ</th></tr>
+          </thead>
+          <tbody id="totals-body"></tbody>
+        </table>
+
+        <br>
+        <textarea id="next-question-input" placeholder="שאלה לסבב הבא..." maxlength="200"></textarea>
+        <button id="next-round-btn">🚀 פתח סבב חדש</button>
+      </div>
+
+      <hr>
+      <button id="penalty-btn" class="secondary">🔨🔨🔨 הך על קודקודו 🔨🔨🔨</button>
+      <br><br>
+      <button id="reset-btn" class="danger">🔄 אתחל משחק (מוחק את כל השחקנים והניקוד)</button>
+    </div>
+  </div>
+
+  <div id="penalty-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div id="penalty-step-player">
+        <h3 style="margin-top:0">🔨 הך על קודקודו - בחר שחקן</h3>
+        <div id="penalty-player-list"></div>
+        <button id="penalty-cancel-1" class="secondary">ביטול</button>
+      </div>
+      <div id="penalty-step-points" class="hidden">
+        <h3 style="margin-top:0">כמה נקודות להוריד מ-<span id="penalty-selected-name"></span>?</h3>
+        <button class="penalty-points-btn" data-points="50">הורד 50</button>
+        <button class="penalty-points-btn" data-points="70">הורד 70</button>
+        <button class="penalty-points-btn" data-points="100">הורד 100</button>
+        <button id="penalty-cancel-2" class="secondary">ביטול</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="confetti-container" id="confetti-container"></div>
+
+  <script src="/static/host.js"></script>
+</body>
+</html>
