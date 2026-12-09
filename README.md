@@ -38,12 +38,16 @@ cloudflared tunnel --url http://localhost:8000
 
 ## פריסה ל-Render (Web Service)
 
-1. דחפו את הקוד לריפו ב-GitHub.
-2. ב-Render: New -> Web Service, חברו את הריפו.
-3. Build Command: `pip install -r requirements.txt`
-4. Start Command: `uvicorn app:app --host 0.0.0.0 --port $PORT`
-5. הגדירו Environment Variable: `HOST_KEY` עם ערך סודי משלכם.
-6. ל-Render מקצה תהליך Uvicorn יחיד שמאזין על `$PORT` (משתנה שהפלטפורמה מגדירה) — אין צורך בשינוי קוד, הפקודה לעיל משתמשת בו.
-7. לאחר הפריסה תקבלו כתובת HTTPS (למשל `https://your-app.onrender.com`). מסך המנחה יהיה בכתובת `/host` ומסך השחקנים בכתובת השורש, שניהם מאחורי HTTPS.
+ענף זה (`deploy/render`) מכיל את אותו קוד משחק עם תוספת קטנה: מסך המנחה מציג קישור הצטרפות לשחקנים שמחושב מכתובת הדף הנוכחי (`window.location.origin`), כך שהוא נכון גם ב-Render וגם בהרצה מקומית/טאנל בלי שינוי קוד.
 
-אין צורך לבצע את הפריסה בפועל כדי להשתמש במשחק באותה רשת Wi-Fi — זה רלוונטי רק אם רוצים גישה מרשתות שונות.
+1. העלו ריפו **פרטי** ל-GitHub, עם הענף `deploy/render` דחוף אליו.
+2. ב-Render: New -> Web Service, חברו את הריפו, ובחרו את הענף `deploy/render`. אפשר גם להשתמש ב-`render.yaml` שבריפו (Blueprint) שמגדיר את כל ההגדרות הבאות אוטומטית.
+3. Build Command: `pip install -r requirements.txt`
+4. Start Command: `python -m uvicorn app:app --host 0.0.0.0 --port $PORT --workers 1`
+   - **חשוב**: מצב המשחק נשמר בזיכרון של תהליך בודד — יש להשתמש ב-`--workers 1` בלבד, אחרת שחקנים עלולים להתחבר לתהליכים שונים עם מצב משחק שונה.
+5. הגדירו Environment Variable: `HOST_KEY` עם ערך סודי משלכם (ב-Render: Environment -> Add Environment Variable).
+6. כבו Auto-Deploy (Settings -> Auto-Deploy -> Off), כדי שעדכון קוד לא יאפס משחק פעיל באמצע; תפרסו גרסה חדשה ביד (Manual Deploy) כשתרצו.
+7. ל-Render מקצה תהליך Uvicorn יחיד שמאזין על `$PORT` (משתנה שהפלטפורמה מגדירה) — אין צורך בשינוי קוד, הפקודה לעיל משתמשת בו.
+8. לאחר הפריסה תקבלו כתובת HTTPS קבועה (למשל `https://your-app.onrender.com`). מסך המנחה יהיה בכתובת `/host` ומסך השחקנים בכתובת השורש, שניהם מאחורי HTTPS. שימו לב: מצב המשחק מתאפס בכל הפעלה מחדש של השירות (למשל אחרי שינה ב-Free plan או פריסה ידנית) — זה צפוי ותקין ל-MVP זה.
+
+אין צורך לבצע את הפריסה בפועל כדי להשתמש במשחק באותה רשת Wi-Fi או בטאנל — זה רלוונטי רק אם רוצים קישורים קבועים שעובדים גם כשהמחשב המקומי כבוי.
