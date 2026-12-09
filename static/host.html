@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <div class="app">
+  <div class="app host-app">
     <h1>🎮 משחק הבוידעם המשפחתי</h1>
     <div class="subtitle">מסך מנחה</div>
 
@@ -39,21 +39,27 @@
       <div id="closed-view" class="hidden">
         <div class="question question-recap" id="closed-question-text"></div>
 
-        <h3>🏆 ניקוד הסבב</h3>
-        <table>
-          <thead>
-            <tr><th>תשובה</th><th>ניקוד</th><th>מי ענה</th></tr>
-          </thead>
-          <tbody id="round-groups-body"></tbody>
-        </table>
+        <div class="results-grid">
+          <div class="results-col">
+            <h3>🏆 ניקוד הסבב</h3>
+            <table>
+              <thead>
+                <tr><th>תשובה</th><th>ניקוד</th><th>מי ענה</th></tr>
+              </thead>
+              <tbody id="round-groups-body"></tbody>
+            </table>
+          </div>
 
-        <h3>📊 ניקוד מצטבר</h3>
-        <table>
-          <thead>
-            <tr><th>שם</th><th>סה"כ</th></tr>
-          </thead>
-          <tbody id="totals-body"></tbody>
-        </table>
+          <div class="results-col">
+            <h3>📊 ניקוד מצטבר</h3>
+            <table>
+              <thead>
+                <tr><th>שם</th><th>סה"כ</th></tr>
+              </thead>
+              <tbody id="totals-body"></tbody>
+            </table>
+          </div>
+        </div>
 
         <br>
         <textarea id="next-question-input" placeholder="שאלה לסבב הבא..." maxlength="200"></textarea>
@@ -61,12 +67,11 @@
       </div>
 
       <hr>
-      <button id="penalty-btn" class="secondary">🔨🔨🔨 הך על קודקודו 🔨🔨🔨</button>
-      <br><br>
-      <button id="reset-btn" class="danger">🔄 אתחל משחק (מוחק את כל השחקנים והניקוד)</button>
-
-      <hr>
-      <button id="copy-link-btn" class="secondary">העתק את הקישור לשחקנים</button>
+      <div class="host-actions">
+        <button id="penalty-btn" class="secondary">🔨🔨🔨 הך על קודקודו 🔨🔨🔨</button>
+        <button id="reset-btn" class="danger">🔄 אתחל משחק (מוחק את כל השחקנים והניקוד)</button>
+        <button id="copy-link-btn" class="secondary">העתק את הקישור לשחקנים</button>
+      </div>
     </div>
   </div>
 

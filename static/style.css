@@ -370,3 +370,51 @@ hr {
 .penalty-points-btn {
   margin-bottom: 8px;
 }
+
+.results-col h3:first-child {
+  margin-top: 0;
+}
+
+.host-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Desktop layout for the host screen only (phones keep the stacked layout above). */
+@media (min-width: 900px) {
+  .host-app {
+    max-width: 920px;
+  }
+
+  .host-app .card {
+    padding: 32px 40px;
+  }
+
+  .host-app h1 {
+    font-size: 2.2rem;
+  }
+
+  .host-app .question {
+    font-size: 1.5rem;
+  }
+
+  .host-app .results-grid {
+    display: flex;
+    gap: 32px;
+  }
+
+  .host-app .results-col {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .host-app .host-actions {
+    flex-direction: row;
+  }
+
+  .host-app .host-actions button {
+    width: auto;
+    flex: 1;
+  }
+}
