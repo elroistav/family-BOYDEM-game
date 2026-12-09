@@ -24,6 +24,7 @@
   const roundGroupsBody = document.getElementById("round-groups-body");
   const totalsBody = document.getElementById("totals-body");
   const confettiContainer = document.getElementById("confetti-container");
+  const nagBubbleContainer = document.getElementById("nag-bubble-container");
 
   let playerId = localStorage.getItem("player_id");
   let playerName = localStorage.getItem("player_name");
@@ -31,6 +32,14 @@
   let lastRenderedClosedKey = null;
   let lastTotalsSignature = null;
   let submitting = false;
+  let latestPlayers = [];
+
+  const nagEngine = window.NagBubbles.createEngine(nagBubbleContainer, {
+    includeAllAnswered: false,
+    getPlayers: () => latestPlayers,
+    topRange: [4, 20],
+    leftRange: [10, 90],
+  });
 
   const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -54,6 +63,7 @@
     lastKnownRoundId = null;
     lastRenderedClosedKey = null;
     lastTotalsSignature = null;
+    nagEngine.stop();
   }
 
   function showGameScreen() {
@@ -196,7 +206,8 @@
         return;
       }
 
-      const self = (state.players || []).find((p) => p.player_id === playerId);
+      latestPlayers = state.players || [];
+      const self = latestPlayers.find((p) => p.player_id === playerId);
       playerNameLine.textContent = "שלום, " + playerName + " · ניקוד: " + (self ? self.total_score : 0);
 
       waitingView.classList.add("hidden");
@@ -212,6 +223,7 @@
         waitingView.classList.remove("hidden");
         lastRenderedClosedKey = null;
         lastTotalsSignature = null;
+        nagEngine.stop();
       } else if (state.status === "open") {
         openView.classList.remove("hidden");
         questionText.textContent = state.question;
@@ -225,9 +237,11 @@
           answerForm.classList.remove("hidden");
           answeredView.classList.add("hidden");
         }
+        nagEngine.start();
       } else if (state.status === "closed") {
         closedView.classList.remove("hidden");
         closedQuestionText.textContent = state.question;
+        nagEngine.stop();
 
         const closedKey = state.round_id + ":" + state.status;
         if (closedKey !== lastRenderedClosedKey) {
