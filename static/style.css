@@ -117,27 +117,6 @@ button.danger {
   background: #d4534b;
 }
 
-.join-link-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-  font-size: 0.85rem;
-  color: #a7acc0;
-}
-
-.join-link-box a {
-  color: #8aa0ff;
-  word-break: break-all;
-}
-
-.join-link-box button {
-  padding: 4px 10px;
-  font-size: 0.8rem;
-}
-
 .status-line {
   text-align: center;
   color: #a7acc0;

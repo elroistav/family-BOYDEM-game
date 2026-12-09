@@ -6,7 +6,6 @@
 
   const hostCard = document.getElementById("host-card");
   const errorMsg = document.getElementById("error-msg");
-  const joinLink = document.getElementById("join-link");
   const copyLinkBtn = document.getElementById("copy-link-btn");
   const statusLine = document.getElementById("status-line");
 
@@ -186,8 +185,6 @@
   }
 
   const joinUrl = window.location.origin + "/";
-  joinLink.textContent = joinUrl;
-  joinLink.href = joinUrl;
   copyLinkBtn.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(joinUrl);
@@ -196,7 +193,7 @@
       copyLinkBtn.textContent = "לא ניתן להעתיק";
     }
     setTimeout(() => {
-      copyLinkBtn.textContent = "העתק קישור";
+      copyLinkBtn.textContent = "העתק את הקישור לשחקנים";
     }, 1500);
   });
 
