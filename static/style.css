@@ -334,6 +334,49 @@ hr {
   }
 }
 
+.nag-bubble-container {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1500;
+}
+
+.nag-bubble {
+  position: absolute;
+  max-width: 220px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(135deg, #8aa0ff, #ff9ecb);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  animation: nagPop 0.35s ease-out;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.nag-bubble.nag-bubble-fade {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.9);
+}
+
+@keyframes nagPop {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(-4deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08) rotate(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
 .medal {
   margin-left: 4px;
 }

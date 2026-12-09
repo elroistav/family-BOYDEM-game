@@ -42,7 +42,8 @@ def build_state(player_id: Optional[str]):
         "answered": bool(player_id) and player_id in game["answers"],
         "known_player": (not player_id) or (player_id in players),
         "players": sorted(
-            ({"player_id": pid, "name": name, "total_score": total_scores.get(pid, 0)}
+            ({"player_id": pid, "name": name, "total_score": total_scores.get(pid, 0),
+              "answered": pid in game["answers"]}
              for pid, name in players.items()),
             key=lambda p: p["name"],
         ),
