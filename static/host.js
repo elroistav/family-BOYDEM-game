@@ -142,8 +142,9 @@
     const bubble = document.createElement("div");
     bubble.className = "nag-bubble";
     bubble.textContent = text;
-    bubble.style.left = (8 + Math.random() * 68) + "%";
-    bubble.style.top = (12 + Math.random() * 58) + "%";
+    bubble.style.left = (18 + Math.random() * 64) + "%";
+    bubble.style.top = (18 + Math.random() * 54) + "%";
+    bubble.style.transform = "translate(-50%, -50%)";
     nagBubbleContainer.appendChild(bubble);
     setTimeout(() => bubble.classList.add("nag-bubble-fade"), 2800);
     setTimeout(() => bubble.remove(), 3400);
