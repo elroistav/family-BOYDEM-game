@@ -403,21 +403,12 @@ async def split_group(body: SplitGroupBody, x_host_key: Optional[str] = Header(d
     return build_state(room, None)
 
 
-@app.post("/api/game/reset")
-async def game_reset(body: RoomBody, x_host_key: Optional[str] = Header(default=None)):
+@app.post("/api/room/destroy")
+async def room_destroy(body: RoomBody, x_host_key: Optional[str] = Header(default=None)):
     require_host(x_host_key)
-    room = get_room(body.room_code)
-    game = room["game"]
-    room["players"].clear()
-    room["total_scores"].clear()
-    game["status"] = "waiting"
-    game["round_id"] = 0
-    game["question"] = None
-    game["answers"] = {}
-    game["round_points"] = {}
-    game["round_groups"] = []
-    game["round_group_members"] = {}
-    return build_state(room, None)
+    get_room(body.room_code)
+    del rooms[body.room_code]
+    return {"ok": True}
 
 
 class AdjustScoreBody(BaseModel):

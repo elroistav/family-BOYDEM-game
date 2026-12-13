@@ -175,13 +175,13 @@
   async function resetGame() {
     if (resetting) return;
     const confirmed = window.confirm(
-      "לאתחל את המשחק? כל השחקנים והניקוד יימחקו וכולם יצטרכו להצטרף מחדש."
+      "לאתחל את המשחק? המופע הנוכחי יימחק לגמרי - כל השחקנים והניקוד יאבדו, ותצטרך/י ליצור מופע חדש עם קוד חדש."
     );
     if (!confirmed) return;
     resetting = true;
     errorMsg.textContent = "";
     try {
-      const res = await fetch("/api/game/reset", {
+      const res = await fetch("/api/room/destroy", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
         body: JSON.stringify({ room_code: roomCode }),
@@ -189,7 +189,12 @@
       if (!res.ok) {
         const data = await res.json();
         errorMsg.textContent = errorDetailText(data, "שגיאה באתחול המשחק");
+        return;
       }
+      roomCode = null;
+      sessionStorage.removeItem("room_code");
+      nagEngine.stop();
+      showRoomChoiceScreen();
     } catch (e) {
       errorMsg.textContent = "שגיאת תקשורת עם השרת";
     } finally {
