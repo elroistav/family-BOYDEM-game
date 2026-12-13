@@ -4,7 +4,14 @@
   const keyInput = document.getElementById("key-input");
   const keyBtn = document.getElementById("key-btn");
 
+  const roomChoiceCard = document.getElementById("room-choice-card");
+  const roomChoiceError = document.getElementById("room-choice-error");
+  const createRoomBtn = document.getElementById("create-room-btn");
+  const resumeRoomInput = document.getElementById("resume-room-input");
+  const resumeRoomBtn = document.getElementById("resume-room-btn");
+
   const hostCard = document.getElementById("host-card");
+  const roomCodeText = document.getElementById("room-code-text");
   const errorMsg = document.getElementById("error-msg");
   const copyLinkBtn = document.getElementById("copy-link-btn");
   const statusLine = document.getElementById("status-line");
@@ -47,6 +54,7 @@
   const nagBubbleContainer = document.getElementById("nag-bubble-container");
 
   let hostKey = sessionStorage.getItem("host_key");
+  let roomCode = sessionStorage.getItem("room_code");
   let closing = false;
   let starting = false;
   let resetting = false;
@@ -87,15 +95,26 @@
     return data.detail || fallback;
   }
 
-  function showHostScreen() {
+  function showRoomChoiceScreen() {
     keyCard.classList.add("hidden");
-    hostCard.classList.remove("hidden");
+    hostCard.classList.add("hidden");
+    roomChoiceCard.classList.remove("hidden");
   }
 
-  const joinUrl = window.location.origin + "/";
+  function showHostScreen() {
+    keyCard.classList.add("hidden");
+    roomChoiceCard.classList.add("hidden");
+    hostCard.classList.remove("hidden");
+    roomCodeText.textContent = roomCode;
+  }
+
+  function joinUrl() {
+    return window.location.origin + "/?room=" + roomCode;
+  }
+
   copyLinkBtn.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(joinUrl);
+      await navigator.clipboard.writeText(joinUrl());
       copyLinkBtn.textContent = "הועתק!";
     } catch (e) {
       copyLinkBtn.textContent = "לא ניתן להעתיק";
@@ -113,7 +132,7 @@
       const res = await fetch("/api/round/start", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
-        body: JSON.stringify({ question: question }),
+        body: JSON.stringify({ room_code: roomCode, question: question }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -134,7 +153,8 @@
     try {
       const res = await fetch("/api/round/close", {
         method: "POST",
-        headers: { "X-Host-Key": hostKey },
+        headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
+        body: JSON.stringify({ room_code: roomCode }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -159,7 +179,8 @@
     try {
       const res = await fetch("/api/game/reset", {
         method: "POST",
-        headers: { "X-Host-Key": hostKey },
+        headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
+        body: JSON.stringify({ room_code: roomCode }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -246,7 +267,7 @@
       const res = await fetch("/api/player/adjust-score", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
-        body: JSON.stringify({ player_id: selectedScorePlayerId, delta: delta }),
+        body: JSON.stringify({ room_code: roomCode, player_id: selectedScorePlayerId, delta: delta }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -268,7 +289,7 @@
       const res = await fetch("/api/round/disqualify", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
-        body: JSON.stringify({ player_id: playerId }),
+        body: JSON.stringify({ room_code: roomCode, player_id: playerId }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -288,7 +309,7 @@
       const res = await fetch("/api/round/split-group", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
-        body: JSON.stringify({ group_id: groupId }),
+        body: JSON.stringify({ room_code: roomCode, group_id: groupId }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -364,9 +385,9 @@
   }
 
   async function poll() {
-    if (!hostKey) return;
+    if (!hostKey || !roomCode) return;
     try {
-      const res = await fetch("/api/state");
+      const res = await fetch("/api/state?room_code=" + encodeURIComponent(roomCode));
       const state = await res.json();
 
       latestPlayers = state.players || [];
@@ -437,16 +458,70 @@
       }
       hostKey = key;
       sessionStorage.setItem("host_key", hostKey);
+      showRoomChoiceScreen();
+    } catch (e) {
+      keyError.textContent = "שגיאת תקשורת עם השרת";
+    }
+  }
+
+  async function createRoom() {
+    roomChoiceError.textContent = "";
+    try {
+      const res = await fetch("/api/room/create", {
+        method: "POST",
+        headers: { "X-Host-Key": hostKey },
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        roomChoiceError.textContent = errorDetailText(data, "שגיאה ביצירת משחק");
+        return;
+      }
+      const data = await res.json();
+      roomCode = data.room_code;
+      sessionStorage.setItem("room_code", roomCode);
       showHostScreen();
       poll();
     } catch (e) {
-      keyError.textContent = "שגיאת תקשורת עם השרת";
+      roomChoiceError.textContent = "שגיאת תקשורת עם השרת";
+    }
+  }
+
+  async function resumeRoom() {
+    const code = resumeRoomInput.value.trim();
+    roomChoiceError.textContent = "";
+    if (!code) {
+      roomChoiceError.textContent = "נא להזין קוד מופע";
+      return;
+    }
+    try {
+      const res = await fetch("/api/room/resume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
+        body: JSON.stringify({ room_code: code }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        roomChoiceError.textContent = errorDetailText(data, "קוד מופע לא נמצא");
+        return;
+      }
+      roomCode = code;
+      sessionStorage.setItem("room_code", roomCode);
+      showHostScreen();
+      poll();
+    } catch (e) {
+      roomChoiceError.textContent = "שגיאת תקשורת עם השרת";
     }
   }
 
   keyBtn.addEventListener("click", checkKey);
   keyInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") checkKey();
+  });
+
+  createRoomBtn.addEventListener("click", createRoom);
+  resumeRoomBtn.addEventListener("click", resumeRoom);
+  resumeRoomInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") resumeRoom();
   });
 
   startBtn.addEventListener("click", () => startRound(questionInput.value));
@@ -461,12 +536,14 @@
   scoreManualBtn.addEventListener("click", showManualStep);
   scoreBackBtn.addEventListener("click", showQuickStep);
 
-  if (hostKey) {
+  if (hostKey && roomCode) {
     showHostScreen();
     poll();
+  } else if (hostKey) {
+    showRoomChoiceScreen();
   }
 
   setInterval(() => {
-    if (hostKey) poll();
+    if (hostKey && roomCode) poll();
   }, 1000);
 })();

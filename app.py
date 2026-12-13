@@ -13,20 +13,41 @@ HOST_KEY = os.environ.get("HOST_KEY", "changeme")
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-# --- in-memory game state (single room, single host, single process) ---
-players: dict[str, str] = {}          # player_id -> name
-total_scores: dict[str, int] = {}     # player_id -> cumulative score
+# --- in-memory game state, one independent room per game instance ---
+rooms: dict[str, dict] = {}
 
-game = {
-    "status": "waiting",   # waiting | open | closed
-    "round_id": 0,
-    "question": None,
-    "answers": {},             # player_id -> text (current round only)
-    "round_points": {},        # player_id -> points currently credited for this round
-    "round_groups": [],        # cached merged-answer groups for display (derived, set on close)
-    "round_group_members": {}, # group_id -> [player_id, ...], mutable via host corrections
-    "next_group_id": 1,
-}
+ROOM_CODE_LEN = 4
+
+
+def make_room_state() -> dict:
+    return {
+        "players": {},         # player_id -> name
+        "total_scores": {},    # player_id -> cumulative score
+        "game": {
+            "status": "waiting",   # waiting | open | closed
+            "round_id": 0,
+            "question": None,
+            "answers": {},             # player_id -> text (current round only)
+            "round_points": {},        # player_id -> points currently credited for this round
+            "round_groups": [],        # cached merged-answer groups for display (derived, set on close)
+            "round_group_members": {}, # group_id -> [player_id, ...], mutable via host corrections
+            "next_group_id": 1,
+        },
+    }
+
+
+def generate_room_code() -> str:
+    while True:
+        code = "".join(secrets.choice("0123456789") for _ in range(ROOM_CODE_LEN))
+        if code not in rooms:
+            return code
+
+
+def get_room(room_code: str) -> dict:
+    room = rooms.get(room_code)
+    if room is None:
+        raise HTTPException(status_code=404, detail="קוד מופע לא נמצא")
+    return room
 
 
 def require_host(x_host_key: Optional[str]):
@@ -34,7 +55,10 @@ def require_host(x_host_key: Optional[str]):
         raise HTTPException(status_code=401, detail="מפתח מנחה שגוי")
 
 
-def build_state(player_id: Optional[str]):
+def build_state(room: dict, player_id: Optional[str]):
+    players = room["players"]
+    total_scores = room["total_scores"]
+    game = room["game"]
     state = {
         "status": game["status"],
         "round_id": game["round_id"],
@@ -125,15 +149,22 @@ QUESTION_MAX_LEN = 200
 ANSWER_MAX_LEN = 100
 
 
+class RoomBody(BaseModel):
+    room_code: str
+
+
 class JoinBody(BaseModel):
+    room_code: str
     name: str = Field(max_length=NAME_MAX_LEN)
 
 
 class RoundStartBody(BaseModel):
+    room_code: str
     question: str = Field(max_length=QUESTION_MAX_LEN)
 
 
 class AnswerBody(BaseModel):
+    room_code: str
     player_id: str
     round_id: int
     text: str = Field(max_length=ANSWER_MAX_LEN)
@@ -149,31 +180,50 @@ async def host_page():
     return FileResponse("static/host.html")
 
 
-@app.post("/api/join")
-async def join(body: JoinBody):
-    name = body.name.strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="שם לא יכול להיות ריק")
-    player_id = secrets.token_hex(8)
-    players[player_id] = name
-    total_scores.setdefault(player_id, 0)
-    return {"player_id": player_id}
-
-
-@app.get("/api/state")
-async def get_state(player_id: Optional[str] = None):
-    return build_state(player_id)
-
-
 @app.post("/api/host/check")
 async def host_check(x_host_key: Optional[str] = Header(default=None)):
     require_host(x_host_key)
     return {"ok": True}
 
 
+@app.post("/api/room/create")
+async def room_create(x_host_key: Optional[str] = Header(default=None)):
+    require_host(x_host_key)
+    code = generate_room_code()
+    rooms[code] = make_room_state()
+    return {"room_code": code}
+
+
+@app.post("/api/room/resume")
+async def room_resume(body: RoomBody, x_host_key: Optional[str] = Header(default=None)):
+    require_host(x_host_key)
+    get_room(body.room_code)
+    return {"room_code": body.room_code}
+
+
+@app.post("/api/join")
+async def join(body: JoinBody):
+    room = get_room(body.room_code)
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="שם לא יכול להיות ריק")
+    player_id = secrets.token_hex(8)
+    room["players"][player_id] = name
+    room["total_scores"].setdefault(player_id, 0)
+    return {"player_id": player_id}
+
+
+@app.get("/api/state")
+async def get_state(room_code: str, player_id: Optional[str] = None):
+    room = get_room(room_code)
+    return build_state(room, player_id)
+
+
 @app.post("/api/round/start")
 async def round_start(body: RoundStartBody, x_host_key: Optional[str] = Header(default=None)):
     require_host(x_host_key)
+    room = get_room(body.room_code)
+    game = room["game"]
     question = body.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="שאלה לא יכולה להיות ריקה")
@@ -184,12 +234,14 @@ async def round_start(body: RoundStartBody, x_host_key: Optional[str] = Header(d
     game["round_points"] = {}
     game["round_groups"] = []
     game["round_group_members"] = {}
-    return build_state(None)
+    return build_state(room, None)
 
 
 @app.post("/api/answer")
 async def answer(body: AnswerBody):
-    if body.player_id not in players:
+    room = get_room(body.room_code)
+    game = room["game"]
+    if body.player_id not in room["players"]:
         raise HTTPException(status_code=400, detail="שחקן לא מזוהה")
     if game["status"] != "open" or body.round_id != game["round_id"]:
         raise HTTPException(status_code=409, detail="הסבב אינו פתוח")
@@ -198,7 +250,7 @@ async def answer(body: AnswerBody):
     if not body.text.strip():
         raise HTTPException(status_code=400, detail="תשובה לא יכולה להיות ריקה")
     game["answers"][body.player_id] = body.text
-    return build_state(body.player_id)
+    return build_state(room, body.player_id)
 
 
 POINTS_BY_MATCH_COUNT = {1: 100, 2: 80, 3: 70, 4: 60}
@@ -208,13 +260,15 @@ def points_for_match_count(count: int) -> int:
     return POINTS_BY_MATCH_COUNT.get(count, 50)
 
 
-def new_group_id() -> str:
-    gid = str(game["next_group_id"])
-    game["next_group_id"] += 1
+def new_group_id(room: dict) -> str:
+    gid = str(room["game"]["next_group_id"])
+    room["game"]["next_group_id"] += 1
     return gid
 
 
-def recompute_group_points(group_id: str):
+def recompute_group_points(room: dict, group_id: str):
+    game = room["game"]
+    total_scores = room["total_scores"]
     pids = game["round_group_members"].get(group_id, [])
     if not pids:
         return
@@ -226,7 +280,9 @@ def recompute_group_points(group_id: str):
             game["round_points"][pid] = points
 
 
-def rebuild_round_groups():
+def rebuild_round_groups(room: dict):
+    game = room["game"]
+    players = room["players"]
     answers = game["answers"]
     round_groups = []
     for group_id, pids in game["round_group_members"].items():
@@ -244,8 +300,11 @@ def rebuild_round_groups():
 
 
 @app.post("/api/round/close")
-async def round_close(x_host_key: Optional[str] = Header(default=None)):
+async def round_close(body: RoomBody, x_host_key: Optional[str] = Header(default=None)):
     require_host(x_host_key)
+    room = get_room(body.room_code)
+    game = room["game"]
+    total_scores = room["total_scores"]
     if game["status"] == "open":
         answers = game["answers"]
         unique_texts = sorted(set(answers.values()))
@@ -276,7 +335,7 @@ async def round_close(x_host_key: Optional[str] = Header(default=None)):
         round_group_members = {}
         for pids in pids_by_root.values():
             points = points_for_match_count(len(pids))
-            group_id = new_group_id()
+            group_id = new_group_id(room)
             round_group_members[group_id] = list(pids)
             for pid in pids:
                 round_points[pid] = points
@@ -284,18 +343,22 @@ async def round_close(x_host_key: Optional[str] = Header(default=None)):
 
         game["round_points"] = round_points
         game["round_group_members"] = round_group_members
-        rebuild_round_groups()
+        rebuild_round_groups(room)
         game["status"] = "closed"
-    return build_state(None)
+    return build_state(room, None)
 
 
 class DisqualifyBody(BaseModel):
+    room_code: str
     player_id: str
 
 
 @app.post("/api/round/disqualify")
 async def disqualify_answer(body: DisqualifyBody, x_host_key: Optional[str] = Header(default=None)):
     require_host(x_host_key)
+    room = get_room(body.room_code)
+    game = room["game"]
+    total_scores = room["total_scores"]
     if game["status"] != "closed":
         raise HTTPException(status_code=409, detail="אפשר לפסול תשובה רק אחרי סגירת הסבב")
     pid = body.player_id
@@ -310,40 +373,43 @@ async def disqualify_answer(body: DisqualifyBody, x_host_key: Optional[str] = He
     game["round_points"][pid] = 0
     game["round_group_members"][group_id].remove(pid)
     if game["round_group_members"][group_id]:
-        recompute_group_points(group_id)
+        recompute_group_points(room, group_id)
     else:
         del game["round_group_members"][group_id]
-    rebuild_round_groups()
-    return build_state(None)
+    rebuild_round_groups(room)
+    return build_state(room, None)
 
 
 class SplitGroupBody(BaseModel):
+    room_code: str
     group_id: str
 
 
 @app.post("/api/round/split-group")
 async def split_group(body: SplitGroupBody, x_host_key: Optional[str] = Header(default=None)):
     require_host(x_host_key)
-    if game["status"] != "closed":
-        raise HTTPException(status_code=409, detail="אפשר לפצל מיזוג רק אחרי סגירת הסבב")
+    room = get_room(body.room_code)
+    game = room["game"]
     pids = game["round_group_members"].get(body.group_id)
     if not pids or len(pids) < 2:
         raise HTTPException(status_code=400, detail="הקבוצה לא נמצאה או שאין מה לפצל")
 
     del game["round_group_members"][body.group_id]
     for pid in pids:
-        new_gid = new_group_id()
+        new_gid = new_group_id(room)
         game["round_group_members"][new_gid] = [pid]
-        recompute_group_points(new_gid)
-    rebuild_round_groups()
-    return build_state(None)
+        recompute_group_points(room, new_gid)
+    rebuild_round_groups(room)
+    return build_state(room, None)
 
 
 @app.post("/api/game/reset")
-async def game_reset(x_host_key: Optional[str] = Header(default=None)):
+async def game_reset(body: RoomBody, x_host_key: Optional[str] = Header(default=None)):
     require_host(x_host_key)
-    players.clear()
-    total_scores.clear()
+    room = get_room(body.room_code)
+    game = room["game"]
+    room["players"].clear()
+    room["total_scores"].clear()
     game["status"] = "waiting"
     game["round_id"] = 0
     game["question"] = None
@@ -351,10 +417,11 @@ async def game_reset(x_host_key: Optional[str] = Header(default=None)):
     game["round_points"] = {}
     game["round_groups"] = []
     game["round_group_members"] = {}
-    return build_state(None)
+    return build_state(room, None)
 
 
 class AdjustScoreBody(BaseModel):
+    room_code: str
     player_id: str
     delta: int
 
@@ -365,9 +432,11 @@ ALLOWED_SCORE_DELTAS = {d for d in range(-100, 101, 10) if d != 0}
 @app.post("/api/player/adjust-score")
 async def adjust_score(body: AdjustScoreBody, x_host_key: Optional[str] = Header(default=None)):
     require_host(x_host_key)
-    if body.player_id not in players:
+    room = get_room(body.room_code)
+    if body.player_id not in room["players"]:
         raise HTTPException(status_code=400, detail="שחקן לא נמצא")
     if body.delta not in ALLOWED_SCORE_DELTAS:
         raise HTTPException(status_code=400, detail="שינוי ניקוד לא חוקי")
+    total_scores = room["total_scores"]
     total_scores[body.player_id] = max(0, total_scores.get(body.player_id, 0) + body.delta)
-    return build_state(None)
+    return build_state(room, None)

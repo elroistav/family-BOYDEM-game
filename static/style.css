@@ -400,6 +400,32 @@ hr {
   margin-top: 0;
 }
 
+.or-divider {
+  text-align: center;
+  color: #a7acc0;
+  margin: 4px 0 12px;
+  font-size: 0.9rem;
+}
+
+.room-code-display {
+  text-align: center;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: 2px;
+  margin-bottom: 14px;
+  padding: 10px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(138, 160, 255, 0.18), rgba(255, 158, 203, 0.18));
+  border: 1px solid rgba(138, 160, 255, 0.35);
+}
+
+.room-code-display span {
+  background: linear-gradient(90deg, #8aa0ff, #ff9ecb);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .host-actions {
   display: flex;
   flex-direction: column;

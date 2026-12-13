@@ -20,7 +20,16 @@
       <button id="key-btn">כניסה</button>
     </div>
 
+    <div id="room-choice-card" class="card hidden">
+      <div id="room-choice-error" class="error-msg"></div>
+      <button id="create-room-btn">🆕 צור משחק חדש</button>
+      <div class="or-divider">או</div>
+      <input id="resume-room-input" type="text" placeholder="קוד מופע קיים" maxlength="4" inputmode="numeric">
+      <button id="resume-room-btn" class="secondary">המשך להנחות מופע קיים</button>
+    </div>
+
     <div id="host-card" class="card hidden">
+      <div class="room-code-display">קוד למשחק: <span id="room-code-text"></span></div>
       <div id="error-msg" class="error-msg"></div>
       <div class="status-line" id="status-line"></div>
 

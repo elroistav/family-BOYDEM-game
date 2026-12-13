@@ -1,6 +1,7 @@
 (function () {
   const joinCard = document.getElementById("join-card");
   const joinError = document.getElementById("join-error");
+  const roomInput = document.getElementById("room-input");
   const nameInput = document.getElementById("name-input");
   const joinBtn = document.getElementById("join-btn");
 
@@ -28,6 +29,7 @@
 
   let playerId = localStorage.getItem("player_id");
   let playerName = localStorage.getItem("player_name");
+  let roomCode = localStorage.getItem("room_code");
   let lastKnownRoundId = null;
   let lastRenderedClosedKey = null;
   let lastRoundGroupsSignature = null;
@@ -59,8 +61,10 @@
   function forgetPlayer() {
     localStorage.removeItem("player_id");
     localStorage.removeItem("player_name");
+    localStorage.removeItem("room_code");
     playerId = null;
     playerName = null;
+    roomCode = null;
     lastKnownRoundId = null;
     lastRenderedClosedKey = null;
     lastRoundGroupsSignature = null;
@@ -91,8 +95,13 @@
   }
 
   async function join() {
+    const code = roomInput.value.trim();
     const name = nameInput.value.trim();
     joinError.textContent = "";
+    if (!code) {
+      joinError.textContent = "נא להזין קוד משחק";
+      return;
+    }
     if (!name) {
       joinError.textContent = "נא להזין שם";
       return;
@@ -101,18 +110,24 @@
       const res = await fetch("/api/join", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name }),
+        body: JSON.stringify({ room_code: code, name: name }),
       });
       if (!res.ok) {
         const data = await res.json();
-        joinError.textContent = errorDetailText(data, "שגיאה בהצטרפות");
+        if (res.status === 404) {
+          joinError.textContent = "קוד לא נמצא, בדוק שוב עם המנחה";
+        } else {
+          joinError.textContent = errorDetailText(data, "שגיאה בהצטרפות");
+        }
         return;
       }
       const data = await res.json();
       playerId = data.player_id;
       playerName = name;
+      roomCode = code;
       localStorage.setItem("player_id", playerId);
       localStorage.setItem("player_name", playerName);
+      localStorage.setItem("room_code", roomCode);
       showGameScreen();
       poll();
     } catch (e) {
@@ -130,7 +145,7 @@
       const res = await fetch("/api/answer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ player_id: playerId, round_id: roundId, text: text }),
+        body: JSON.stringify({ room_code: roomCode, player_id: playerId, round_id: roundId, text: text }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -196,9 +211,11 @@
   }
 
   async function poll() {
-    if (!playerId) return;
+    if (!playerId || !roomCode) return;
     try {
-      const res = await fetch("/api/state?player_id=" + encodeURIComponent(playerId));
+      const res = await fetch(
+        "/api/state?room_code=" + encodeURIComponent(roomCode) + "&player_id=" + encodeURIComponent(playerId)
+      );
       const state = await res.json();
 
       if (!state.known_player) {
@@ -210,7 +227,8 @@
 
       latestPlayers = state.players || [];
       const self = latestPlayers.find((p) => p.player_id === playerId);
-      playerNameLine.textContent = "שלום, " + playerName + " · ניקוד: " + (self ? self.total_score : 0);
+      playerNameLine.textContent =
+        "שלום, " + playerName + " · משחק " + roomCode + " · ניקוד: " + (self ? self.total_score : 0);
 
       waitingView.classList.add("hidden");
       openView.classList.add("hidden");
@@ -278,14 +296,18 @@
     if (e.key === "Enter") submitAnswer(lastKnownRoundId);
   });
 
-  if (playerId && playerName) {
+  if (playerId && playerName && roomCode) {
     showGameScreen();
     poll();
   } else {
     showJoinScreen();
+    const urlRoom = new URLSearchParams(window.location.search).get("room");
+    if (urlRoom) {
+      roomInput.value = urlRoom;
+    }
   }
 
   setInterval(() => {
-    if (playerId) poll();
+    if (playerId && roomCode) poll();
   }, 1000);
 })();
