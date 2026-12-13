@@ -21,9 +21,11 @@ game = {
     "status": "waiting",   # waiting | open | closed
     "round_id": 0,
     "question": None,
-    "answers": {},         # player_id -> text (current round only)
-    "round_points": {},    # player_id -> points (set on close)
-    "round_groups": [],    # cached merged-answer groups (set on close)
+    "answers": {},             # player_id -> text (current round only)
+    "round_points": {},        # player_id -> points currently credited for this round
+    "round_groups": [],        # cached merged-answer groups for display (derived, set on close)
+    "round_group_members": {}, # group_id -> [player_id, ...], mutable via host corrections
+    "next_group_id": 1,
 }
 
 
@@ -150,6 +152,7 @@ async def round_start(body: RoundStartBody, x_host_key: Optional[str] = Header(d
     game["answers"] = {}
     game["round_points"] = {}
     game["round_groups"] = []
+    game["round_group_members"] = {}
     return build_state(None)
 
 
@@ -172,6 +175,41 @@ POINTS_BY_MATCH_COUNT = {1: 100, 2: 80, 3: 70, 4: 60}
 
 def points_for_match_count(count: int) -> int:
     return POINTS_BY_MATCH_COUNT.get(count, 50)
+
+
+def new_group_id() -> str:
+    gid = str(game["next_group_id"])
+    game["next_group_id"] += 1
+    return gid
+
+
+def recompute_group_points(group_id: str):
+    pids = game["round_group_members"].get(group_id, [])
+    if not pids:
+        return
+    points = points_for_match_count(len(pids))
+    for pid in pids:
+        old = game["round_points"].get(pid, 0)
+        if old != points:
+            total_scores[pid] = total_scores.get(pid, 0) - old + points
+            game["round_points"][pid] = points
+
+
+def rebuild_round_groups():
+    answers = game["answers"]
+    round_groups = []
+    for group_id, pids in game["round_group_members"].items():
+        if not pids:
+            continue
+        group_texts = sorted({answers[pid] for pid in pids if pid in answers})
+        round_groups.append({
+            "group_id": group_id,
+            "text": " / ".join(group_texts),
+            "round_points": points_for_match_count(len(pids)),
+            "players": [{"player_id": pid, "name": players.get(pid, "?")} for pid in pids],
+        })
+    round_groups.sort(key=lambda g: (-g["round_points"], g["text"]))
+    game["round_groups"] = round_groups
 
 
 @app.post("/api/round/close")
@@ -204,23 +242,69 @@ async def round_close(x_host_key: Optional[str] = Header(default=None)):
             pids_by_root.setdefault(root, []).append(pid)
 
         round_points = {}
-        round_groups = []
-        for root, pids in pids_by_root.items():
+        round_group_members = {}
+        for pids in pids_by_root.values():
             points = points_for_match_count(len(pids))
+            group_id = new_group_id()
+            round_group_members[group_id] = list(pids)
             for pid in pids:
                 round_points[pid] = points
                 total_scores[pid] = total_scores.get(pid, 0) + points
-            group_texts = sorted({answers[pid] for pid in pids})
-            round_groups.append({
-                "text": " / ".join(group_texts),
-                "round_points": points,
-                "players": [players.get(pid, "?") for pid in pids],
-            })
-        round_groups.sort(key=lambda g: (-g["round_points"], g["text"]))
 
         game["round_points"] = round_points
-        game["round_groups"] = round_groups
+        game["round_group_members"] = round_group_members
+        rebuild_round_groups()
         game["status"] = "closed"
+    return build_state(None)
+
+
+class DisqualifyBody(BaseModel):
+    player_id: str
+
+
+@app.post("/api/round/disqualify")
+async def disqualify_answer(body: DisqualifyBody, x_host_key: Optional[str] = Header(default=None)):
+    require_host(x_host_key)
+    if game["status"] != "closed":
+        raise HTTPException(status_code=409, detail="אפשר לפסול תשובה רק אחרי סגירת הסבב")
+    pid = body.player_id
+    group_id = next(
+        (gid for gid, pids in game["round_group_members"].items() if pid in pids),
+        None,
+    )
+    if group_id is None:
+        raise HTTPException(status_code=400, detail="לא נמצאה תשובה לשחקן הזה בסבב הנוכחי")
+
+    total_scores[pid] = total_scores.get(pid, 0) - game["round_points"].get(pid, 0)
+    game["round_points"][pid] = 0
+    game["round_group_members"][group_id].remove(pid)
+    if game["round_group_members"][group_id]:
+        recompute_group_points(group_id)
+    else:
+        del game["round_group_members"][group_id]
+    rebuild_round_groups()
+    return build_state(None)
+
+
+class SplitGroupBody(BaseModel):
+    group_id: str
+
+
+@app.post("/api/round/split-group")
+async def split_group(body: SplitGroupBody, x_host_key: Optional[str] = Header(default=None)):
+    require_host(x_host_key)
+    if game["status"] != "closed":
+        raise HTTPException(status_code=409, detail="אפשר לפצל מיזוג רק אחרי סגירת הסבב")
+    pids = game["round_group_members"].get(body.group_id)
+    if not pids or len(pids) < 2:
+        raise HTTPException(status_code=400, detail="הקבוצה לא נמצאה או שאין מה לפצל")
+
+    del game["round_group_members"][body.group_id]
+    for pid in pids:
+        new_gid = new_group_id()
+        game["round_group_members"][new_gid] = [pid]
+        recompute_group_points(new_gid)
+    rebuild_round_groups()
     return build_state(None)
 
 
@@ -235,6 +319,7 @@ async def game_reset(x_host_key: Optional[str] = Header(default=None)):
     game["answers"] = {}
     game["round_points"] = {}
     game["round_groups"] = []
+    game["round_group_members"] = {}
     return build_state(None)
 
 

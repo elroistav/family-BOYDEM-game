@@ -248,6 +248,20 @@ th {
   font-weight: 700;
 }
 
+.mini-btn {
+  display: inline-block;
+  width: auto;
+  margin: 2px 4px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  background: #3a4057;
+}
+
+.mini-btn.danger-mini {
+  background: rgba(212, 83, 75, 0.35);
+}
+
 .error-msg {
   color: #ff8a80;
   text-align: center;

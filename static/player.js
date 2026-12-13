@@ -30,6 +30,7 @@
   let playerName = localStorage.getItem("player_name");
   let lastKnownRoundId = null;
   let lastRenderedClosedKey = null;
+  let lastRoundGroupsSignature = null;
   let lastTotalsSignature = null;
   let submitting = false;
   let latestPlayers = [];
@@ -62,6 +63,7 @@
     playerName = null;
     lastKnownRoundId = null;
     lastRenderedClosedKey = null;
+    lastRoundGroupsSignature = null;
     lastTotalsSignature = null;
     nagEngine.stop();
   }
@@ -149,7 +151,7 @@
     groups.forEach((g, i) => {
       const tr = document.createElement("tr");
       tr.style.animationDelay = i * 0.06 + "s";
-      if (g.players.includes(playerName)) {
+      if (g.players.some((p) => p.player_id === playerId)) {
         tr.classList.add("own-row");
       }
 
@@ -163,7 +165,7 @@
       pointsTd.appendChild(badge);
 
       const playersTd = document.createElement("td");
-      playersTd.textContent = g.players.join(", ");
+      playersTd.textContent = g.players.map((p) => p.name).join(", ");
 
       tr.appendChild(textTd);
       tr.appendChild(pointsTd);
@@ -222,6 +224,7 @@
       if (state.status === "waiting") {
         waitingView.classList.remove("hidden");
         lastRenderedClosedKey = null;
+        lastRoundGroupsSignature = null;
         lastTotalsSignature = null;
         nagEngine.stop();
       } else if (state.status === "open") {
@@ -246,8 +249,13 @@
         const closedKey = state.round_id + ":" + state.status;
         if (closedKey !== lastRenderedClosedKey) {
           lastRenderedClosedKey = closedKey;
-          renderRoundGroups(state.round_groups || []);
           burstConfetti();
+        }
+
+        const roundGroupsSignature = JSON.stringify(state.round_groups || []);
+        if (roundGroupsSignature !== lastRoundGroupsSignature) {
+          lastRoundGroupsSignature = roundGroupsSignature;
+          renderRoundGroups(state.round_groups || []);
         }
 
         const totalsSignature = JSON.stringify(state.totals || []);

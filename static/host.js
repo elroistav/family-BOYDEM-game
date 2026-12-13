@@ -48,6 +48,7 @@
   let latestPlayers = [];
   let selectedPenaltyPlayerId = null;
   let lastRenderedClosedKey = null;
+  let lastRoundGroupsSignature = null;
   let lastTotalsSignature = null;
 
   const MEDALS = ["🥇", "🥈", "🥉"];
@@ -218,6 +219,46 @@
     }
   }
 
+  async function disqualifyAnswer(playerId, playerName) {
+    if (!window.confirm("לפסול את התשובה של " + playerName + "? הניקוד שלה/ו בסבב הזה יאופס.")) return;
+    errorMsg.textContent = "";
+    try {
+      const res = await fetch("/api/round/disqualify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
+        body: JSON.stringify({ player_id: playerId }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        errorMsg.textContent = errorDetailText(data, "שגיאה בפסילת תשובה");
+      }
+    } catch (e) {
+      errorMsg.textContent = "שגיאת תקשורת עם השרת";
+    } finally {
+      await poll();
+    }
+  }
+
+  async function splitGroup(groupId) {
+    if (!window.confirm("לפצל את הקבוצה הזו? כל שחקן יקבל ניקוד כאילו ענה תשובה ייחודית.")) return;
+    errorMsg.textContent = "";
+    try {
+      const res = await fetch("/api/round/split-group", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
+        body: JSON.stringify({ group_id: groupId }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        errorMsg.textContent = errorDetailText(data, "שגיאה בפיצול הקבוצה");
+      }
+    } catch (e) {
+      errorMsg.textContent = "שגיאת תקשורת עם השרת";
+    } finally {
+      await poll();
+    }
+  }
+
   function renderRoundGroups(groups) {
     roundGroupsBody.innerHTML = "";
     const maxPoints = groups.reduce((m, g) => Math.max(m, g.round_points), 0);
@@ -235,11 +276,29 @@
       pointsTd.appendChild(badge);
 
       const playersTd = document.createElement("td");
-      playersTd.textContent = g.players.join(", ");
+      g.players.forEach((p, pi) => {
+        if (pi > 0) playersTd.appendChild(document.createTextNode(", "));
+        playersTd.appendChild(document.createTextNode(p.name));
+        const dqBtn = document.createElement("button");
+        dqBtn.className = "mini-btn danger-mini";
+        dqBtn.textContent = "פסול";
+        dqBtn.addEventListener("click", () => disqualifyAnswer(p.player_id, p.name));
+        playersTd.appendChild(dqBtn);
+      });
+
+      const actionsTd = document.createElement("td");
+      if (g.players.length > 1) {
+        const splitBtn = document.createElement("button");
+        splitBtn.className = "mini-btn";
+        splitBtn.textContent = "מיזוג שגוי";
+        splitBtn.addEventListener("click", () => splitGroup(g.group_id));
+        actionsTd.appendChild(splitBtn);
+      }
 
       tr.appendChild(textTd);
       tr.appendChild(pointsTd);
       tr.appendChild(playersTd);
+      tr.appendChild(actionsTd);
       roundGroupsBody.appendChild(tr);
     });
   }
@@ -279,6 +338,7 @@
       if (state.status === "waiting") {
         startView.classList.remove("hidden");
         lastRenderedClosedKey = null;
+        lastRoundGroupsSignature = null;
         lastTotalsSignature = null;
         nagEngine.stop();
       } else if (state.status === "open") {
@@ -296,8 +356,13 @@
         const closedKey = state.round_id + ":" + state.status;
         if (closedKey !== lastRenderedClosedKey) {
           lastRenderedClosedKey = closedKey;
-          renderRoundGroups(state.round_groups || []);
           burstConfetti();
+        }
+
+        const roundGroupsSignature = JSON.stringify(state.round_groups || []);
+        if (roundGroupsSignature !== lastRoundGroupsSignature) {
+          lastRoundGroupsSignature = roundGroupsSignature;
+          renderRoundGroups(state.round_groups || []);
         }
 
         const totalsSignature = JSON.stringify(state.totals || []);
