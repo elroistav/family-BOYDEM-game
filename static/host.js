@@ -392,6 +392,14 @@
     if (!hostKey || !roomCode) return;
     try {
       const res = await fetch("/api/state?room_code=" + encodeURIComponent(roomCode));
+      if (res.status === 404) {
+        roomCode = null;
+        sessionStorage.removeItem("room_code");
+        nagEngine.stop();
+        roomChoiceError.textContent = "המופע הזה כבר לא קיים (ככל הנראה השרת הופעל מחדש) - יש ליצור משחק חדש";
+        showRoomChoiceScreen();
+        return;
+      }
       const state = await res.json();
 
       latestPlayers = state.players || [];

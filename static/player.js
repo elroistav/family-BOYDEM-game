@@ -220,6 +220,12 @@
       const res = await fetch(
         "/api/state?room_code=" + encodeURIComponent(roomCode) + "&player_id=" + encodeURIComponent(playerId)
       );
+      if (res.status === 404) {
+        forgetPlayer();
+        joinError.textContent = "המשחק הזה כבר לא קיים (ככל הנראה השרת הופעל מחדש) - יש להצטרף עם קוד חדש";
+        showJoinScreen();
+        return;
+      }
       const state = await res.json();
 
       if (!state.known_player) {
