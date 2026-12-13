@@ -64,29 +64,46 @@ def build_state(player_id: Optional[str]):
     return state
 
 
-def longest_common_substring_len(a: str, b: str) -> int:
-    m, n = len(a), len(b)
-    if m == 0 or n == 0:
-        return 0
-    prev = [0] * (n + 1)
-    best = 0
-    for i in range(1, m + 1):
-        curr = [0] * (n + 1)
-        for j in range(1, n + 1):
-            if a[i - 1] == b[j - 1]:
-                curr[j] = prev[j - 1] + 1
-                best = max(best, curr[j])
-        prev = curr
-    return best
+def normalize_answer_text(s: str) -> str:
+    s = unicodedata.normalize("NFC", s)
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")  # strip niqqud
+    s = s.replace("-", " ").replace("׳", "").replace("״", "").replace('"', "").replace("'", "")
+    return " ".join(s.split()).casefold()
 
 
-FUZZY_MATCH_MIN_LEN = 4
+def damerau_levenshtein(a: str, b: str) -> int:
+    la, lb = len(a), len(b)
+    d = [[0] * (lb + 1) for _ in range(la + 1)]
+    for i in range(la + 1):
+        d[i][0] = i
+    for j in range(lb + 1):
+        d[0][j] = j
+    for i in range(1, la + 1):
+        for j in range(1, lb + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            d[i][j] = min(
+                d[i - 1][j] + 1,
+                d[i][j - 1] + 1,
+                d[i - 1][j - 1] + cost,
+            )
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    return d[la][lb]
+
+
+FUZZY_MATCH_MIN_RATIO = 0.72
 
 
 def texts_fuzzy_match(a: str, b: str) -> bool:
-    a_norm = unicodedata.normalize("NFC", a)
-    b_norm = unicodedata.normalize("NFC", b)
-    return longest_common_substring_len(a_norm, b_norm) >= FUZZY_MATCH_MIN_LEN
+    a_norm = normalize_answer_text(a)
+    b_norm = normalize_answer_text(b)
+    if a_norm == b_norm:
+        return True
+    if not a_norm or not b_norm:
+        return False
+    dist = damerau_levenshtein(a_norm, b_norm)
+    ratio = 1 - dist / max(len(a_norm), len(b_norm))
+    return ratio >= FUZZY_MATCH_MIN_RATIO
 
 
 NAME_MAX_LEN = 30
