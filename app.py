@@ -92,6 +92,18 @@ def damerau_levenshtein(a: str, b: str) -> int:
 
 
 FUZZY_MATCH_MIN_RATIO = 0.72
+CONTAINMENT_MAX_EXTRA_WORDS = 2
+
+
+def words_contained(a_norm: str, b_norm: str) -> bool:
+    """True if one answer's words appear contiguously inside the other's,
+    e.g. "הרב עודד" vs "עודד" - same answer with an extra title/descriptor word."""
+    a_words, b_words = a_norm.split(), b_norm.split()
+    shorter, longer = (a_words, b_words) if len(a_words) <= len(b_words) else (b_words, a_words)
+    if not shorter or len(longer) - len(shorter) > CONTAINMENT_MAX_EXTRA_WORDS:
+        return False
+    n = len(shorter)
+    return any(longer[i:i + n] == shorter for i in range(len(longer) - n + 1))
 
 
 def texts_fuzzy_match(a: str, b: str) -> bool:
@@ -101,6 +113,8 @@ def texts_fuzzy_match(a: str, b: str) -> bool:
         return True
     if not a_norm or not b_norm:
         return False
+    if words_contained(a_norm, b_norm):
+        return True
     dist = damerau_levenshtein(a_norm, b_norm)
     ratio = 1 - dist / max(len(a_norm), len(b_norm))
     return ratio >= FUZZY_MATCH_MIN_RATIO
