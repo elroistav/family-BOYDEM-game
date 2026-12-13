@@ -27,6 +27,10 @@
   const confettiContainer = document.getElementById("confetti-container");
   const nagBubbleContainer = document.getElementById("nag-bubble-container");
 
+  const rulesBtn = document.getElementById("rules-btn");
+  const rulesModal = document.getElementById("rules-modal");
+  const rulesCloseBtn = document.getElementById("rules-close-btn");
+
   let playerId = localStorage.getItem("player_id");
   let playerName = localStorage.getItem("player_name");
   let roomCode = localStorage.getItem("room_code");
@@ -286,6 +290,9 @@
       // ignore transient network errors during polling
     }
   }
+
+  rulesBtn.addEventListener("click", () => rulesModal.classList.remove("hidden"));
+  rulesCloseBtn.addEventListener("click", () => rulesModal.classList.add("hidden"));
 
   joinBtn.addEventListener("click", join);
   nameInput.addEventListener("keydown", (e) => {

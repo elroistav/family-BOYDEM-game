@@ -53,6 +53,10 @@
 
   const nagBubbleContainer = document.getElementById("nag-bubble-container");
 
+  const rulesBtn = document.getElementById("rules-btn");
+  const rulesModal = document.getElementById("rules-modal");
+  const rulesCloseBtn = document.getElementById("rules-close-btn");
+
   let hostKey = sessionStorage.getItem("host_key");
   let roomCode = sessionStorage.getItem("room_code");
   let closing = false;
@@ -512,6 +516,9 @@
       roomChoiceError.textContent = "שגיאת תקשורת עם השרת";
     }
   }
+
+  rulesBtn.addEventListener("click", () => rulesModal.classList.remove("hidden"));
+  rulesCloseBtn.addEventListener("click", () => rulesModal.classList.add("hidden"));
 
   keyBtn.addEventListener("click", checkKey);
   keyInput.addEventListener("keydown", (e) => {

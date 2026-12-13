@@ -13,6 +13,7 @@
   <div class="app host-app">
     <h1>🎮 משחק הבוידעם המשפחתי</h1>
     <div class="subtitle">מסך מנחה</div>
+    <button id="rules-btn" class="secondary rules-btn">📜 כללי המשחק</button>
 
     <div id="key-card" class="card">
       <div id="key-error" class="error-msg"></div>
@@ -29,7 +30,6 @@
     </div>
 
     <div id="host-card" class="card hidden">
-      <div class="room-code-display">קוד למשחק: <span id="room-code-text"></span></div>
       <div id="error-msg" class="error-msg"></div>
       <div class="status-line" id="status-line"></div>
 
@@ -81,6 +81,8 @@
         <button id="reset-btn" class="danger">אתחל משחק</button>
         <button id="copy-link-btn" class="secondary">העתק את הקישור לשחקנים</button>
       </div>
+
+      <div class="room-code-display">קוד למשחק: <span id="room-code-text"></span></div>
     </div>
   </div>
 
@@ -103,6 +105,31 @@
         <button id="score-back-btn" class="secondary">חזרה</button>
         <button id="score-cancel-3" class="secondary">ביטול</button>
       </div>
+    </div>
+  </div>
+
+  <div id="rules-modal" class="modal-overlay hidden">
+    <div class="modal-box rules-box">
+      <h3 style="margin-top:0">📜 כללי המשחק</h3>
+      <ul class="rules-list">
+        <li>כותבים שאלה ופותחים סבב - וכל שחקן/ית כותב/ת תשובה חופשית משל/ה.</li>
+        <li>תשובות דומות (גם עם טעויות הקלדה קלות) מזוהות אוטומטית ומאוחדות יחד.</li>
+        <li>הניקוד הפוך למספר האנשים שענו אותה תשובה - ככל שהתשובה שלך ייחודית יותר, היא שווה יותר:</li>
+      </ul>
+      <table class="rules-points-table">
+        <tbody>
+          <tr><td>תשובה ייחודית</td><td><span class="badge">100</span></td></tr>
+          <tr><td>זוג עם אותה תשובה</td><td><span class="badge">80</span></td></tr>
+          <tr><td>שלושה עם אותה תשובה</td><td><span class="badge">70</span></td></tr>
+          <tr><td>ארבעה עם אותה תשובה</td><td><span class="badge">60</span></td></tr>
+          <tr><td>חמישה ומעלה</td><td><span class="badge">50</span></td></tr>
+        </tbody>
+      </table>
+      <ul class="rules-list">
+        <li>אחרי סגירת הסבב אפשר לתקן מיזוג שגוי, לפסול תשובה, ולערוך ניקוד ידנית.</li>
+        <li>מנצח/ת מי שצובר/ת הכי הרבה נקודות לאורך כל הסבבים!</li>
+      </ul>
+      <button id="rules-close-btn" class="secondary">סגור/י</button>
     </div>
   </div>
 
