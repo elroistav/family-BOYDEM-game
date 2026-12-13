@@ -381,8 +381,19 @@ hr {
   text-align: right;
 }
 
-.penalty-points-btn {
-  margin-bottom: 8px;
+.score-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.score-grid-manual {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.score-delta-btn {
+  width: auto;
 }
 
 .results-col h3:first-child {

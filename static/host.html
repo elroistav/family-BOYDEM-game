@@ -68,27 +68,31 @@
 
       <hr>
       <div class="host-actions">
-        <button id="penalty-btn" class="secondary">🔨🔨🔨 הך על קודקודו 🔨🔨🔨</button>
+        <button id="edit-score-btn" class="secondary">✏️ ערוך ניקוד</button>
         <button id="reset-btn" class="danger">אתחל משחק</button>
         <button id="copy-link-btn" class="secondary">העתק את הקישור לשחקנים</button>
       </div>
     </div>
   </div>
 
-  <div id="penalty-modal" class="modal-overlay hidden">
+  <div id="score-modal" class="modal-overlay hidden">
     <div class="modal-box">
-      <div id="penalty-step-player">
-        <h3 style="margin-top:0">🔨 הך על קודקודו - בחר שחקן</h3>
-        <div id="penalty-player-list"></div>
-        <button id="penalty-cancel-1" class="secondary">ביטול</button>
+      <div id="score-step-player">
+        <h3 style="margin-top:0">✏️ ערוך ניקוד - בחר שחקן</h3>
+        <div id="score-player-list"></div>
+        <button id="score-cancel-1" class="secondary">ביטול</button>
       </div>
-      <div id="penalty-step-points" class="hidden">
-        <h3 style="margin-top:0">כמה נקודות להוריד מ-<span id="penalty-selected-name"></span>?</h3>
-        <button class="penalty-points-btn" data-points="20">הורד 20</button>
-        <button class="penalty-points-btn" data-points="50">הורד 50</button>
-        <button class="penalty-points-btn" data-points="70">הורד 70</button>
-        <button class="penalty-points-btn" data-points="100">הורד 100</button>
-        <button id="penalty-cancel-2" class="secondary">ביטול</button>
+      <div id="score-step-quick" class="hidden">
+        <h3 style="margin-top:0">עריכת ניקוד ל-<span id="score-selected-name"></span></h3>
+        <div class="score-grid" id="score-quick-grid"></div>
+        <button id="score-manual-btn" class="secondary">עריכה ידנית</button>
+        <button id="score-cancel-2" class="secondary">ביטול</button>
+      </div>
+      <div id="score-step-manual" class="hidden">
+        <h3 style="margin-top:0">עריכה ידנית ל-<span id="score-selected-name-manual"></span></h3>
+        <div class="score-grid score-grid-manual" id="score-manual-grid"></div>
+        <button id="score-back-btn" class="secondary">חזרה</button>
+        <button id="score-cancel-3" class="secondary">ביטול</button>
       </div>
     </div>
   </div>

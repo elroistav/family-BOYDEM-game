@@ -323,20 +323,20 @@ async def game_reset(x_host_key: Optional[str] = Header(default=None)):
     return build_state(None)
 
 
-class PenalizeBody(BaseModel):
+class AdjustScoreBody(BaseModel):
     player_id: str
-    points: int
+    delta: int
 
 
-ALLOWED_PENALTY_POINTS = {20, 50, 70, 100}
+ALLOWED_SCORE_DELTAS = {d for d in range(-100, 101, 10) if d != 0}
 
 
-@app.post("/api/player/penalize")
-async def penalize_player(body: PenalizeBody, x_host_key: Optional[str] = Header(default=None)):
+@app.post("/api/player/adjust-score")
+async def adjust_score(body: AdjustScoreBody, x_host_key: Optional[str] = Header(default=None)):
     require_host(x_host_key)
     if body.player_id not in players:
         raise HTTPException(status_code=400, detail="שחקן לא נמצא")
-    if body.points not in ALLOWED_PENALTY_POINTS:
-        raise HTTPException(status_code=400, detail="ניקוד הענשה לא חוקי")
-    total_scores[body.player_id] = max(0, total_scores.get(body.player_id, 0) - body.points)
+    if body.delta not in ALLOWED_SCORE_DELTAS:
+        raise HTTPException(status_code=400, detail="שינוי ניקוד לא חוקי")
+    total_scores[body.player_id] = max(0, total_scores.get(body.player_id, 0) + body.delta)
     return build_state(None)

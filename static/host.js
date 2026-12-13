@@ -28,15 +28,21 @@
   const resetBtn = document.getElementById("reset-btn");
   const confettiContainer = document.getElementById("confetti-container");
 
-  const penaltyBtn = document.getElementById("penalty-btn");
-  const penaltyModal = document.getElementById("penalty-modal");
-  const penaltyStepPlayer = document.getElementById("penalty-step-player");
-  const penaltyPlayerList = document.getElementById("penalty-player-list");
-  const penaltyCancel1 = document.getElementById("penalty-cancel-1");
-  const penaltyStepPoints = document.getElementById("penalty-step-points");
-  const penaltySelectedName = document.getElementById("penalty-selected-name");
-  const penaltyCancel2 = document.getElementById("penalty-cancel-2");
-  const penaltyPointsBtns = document.querySelectorAll(".penalty-points-btn");
+  const editScoreBtn = document.getElementById("edit-score-btn");
+  const scoreModal = document.getElementById("score-modal");
+  const scoreStepPlayer = document.getElementById("score-step-player");
+  const scorePlayerList = document.getElementById("score-player-list");
+  const scoreCancel1 = document.getElementById("score-cancel-1");
+  const scoreStepQuick = document.getElementById("score-step-quick");
+  const scoreSelectedName = document.getElementById("score-selected-name");
+  const scoreQuickGrid = document.getElementById("score-quick-grid");
+  const scoreManualBtn = document.getElementById("score-manual-btn");
+  const scoreCancel2 = document.getElementById("score-cancel-2");
+  const scoreStepManual = document.getElementById("score-step-manual");
+  const scoreSelectedNameManual = document.getElementById("score-selected-name-manual");
+  const scoreManualGrid = document.getElementById("score-manual-grid");
+  const scoreBackBtn = document.getElementById("score-back-btn");
+  const scoreCancel3 = document.getElementById("score-cancel-3");
 
   const nagBubbleContainer = document.getElementById("nag-bubble-container");
 
@@ -44,9 +50,9 @@
   let closing = false;
   let starting = false;
   let resetting = false;
-  let penalizing = false;
+  let adjustingScore = false;
   let latestPlayers = [];
-  let selectedPenaltyPlayerId = null;
+  let selectedScorePlayerId = null;
   let lastRenderedClosedKey = null;
   let lastRoundGroupsSignature = null;
   let lastTotalsSignature = null;
@@ -167,54 +173,90 @@
     }
   }
 
-  function openPenaltyModal() {
-    penaltyStepPlayer.classList.remove("hidden");
-    penaltyStepPoints.classList.add("hidden");
-    penaltyPlayerList.innerHTML = "";
+  const SCORE_QUICK_DELTAS = [-100, -50, 50, 100];
+  const SCORE_MANUAL_DELTAS = [
+    -100, -90, -80, -70, -60, -50, -40, -30, -20, -10,
+    10, 20, 30, 40, 50, 60, 70, 80, 90, 100,
+  ];
+
+  function deltaLabel(delta) {
+    return (delta > 0 ? "+" : "") + delta;
+  }
+
+  function buildDeltaButtons(container, deltas) {
+    container.innerHTML = "";
+    deltas.forEach((delta) => {
+      const btn = document.createElement("button");
+      btn.className = "score-delta-btn" + (delta < 0 ? " danger" : "");
+      btn.textContent = deltaLabel(delta);
+      btn.addEventListener("click", () => applyScoreDelta(delta));
+      container.appendChild(btn);
+    });
+  }
+
+  buildDeltaButtons(scoreQuickGrid, SCORE_QUICK_DELTAS);
+  buildDeltaButtons(scoreManualGrid, SCORE_MANUAL_DELTAS);
+
+  function openScoreModal() {
+    scoreStepPlayer.classList.remove("hidden");
+    scoreStepQuick.classList.add("hidden");
+    scoreStepManual.classList.add("hidden");
+    scorePlayerList.innerHTML = "";
     if (latestPlayers.length === 0) {
       const p = document.createElement("div");
       p.textContent = "אין שחקנים מחוברים";
-      penaltyPlayerList.appendChild(p);
+      scorePlayerList.appendChild(p);
     }
     for (const player of latestPlayers) {
       const btn = document.createElement("button");
       btn.className = "player-pick-btn";
       btn.textContent = player.name + " (" + player.total_score + ")";
       btn.addEventListener("click", () => {
-        selectedPenaltyPlayerId = player.player_id;
-        penaltySelectedName.textContent = player.name;
-        penaltyStepPlayer.classList.add("hidden");
-        penaltyStepPoints.classList.remove("hidden");
+        selectedScorePlayerId = player.player_id;
+        scoreSelectedName.textContent = player.name;
+        scoreSelectedNameManual.textContent = player.name;
+        scoreStepPlayer.classList.add("hidden");
+        scoreStepQuick.classList.remove("hidden");
       });
-      penaltyPlayerList.appendChild(btn);
+      scorePlayerList.appendChild(btn);
     }
-    penaltyModal.classList.remove("hidden");
+    scoreModal.classList.remove("hidden");
   }
 
-  function closePenaltyModal() {
-    penaltyModal.classList.add("hidden");
-    selectedPenaltyPlayerId = null;
+  function closeScoreModal() {
+    scoreModal.classList.add("hidden");
+    selectedScorePlayerId = null;
   }
 
-  async function applyPenalty(points) {
-    if (penalizing || !selectedPenaltyPlayerId) return;
-    penalizing = true;
+  function showManualStep() {
+    scoreStepQuick.classList.add("hidden");
+    scoreStepManual.classList.remove("hidden");
+  }
+
+  function showQuickStep() {
+    scoreStepManual.classList.add("hidden");
+    scoreStepQuick.classList.remove("hidden");
+  }
+
+  async function applyScoreDelta(delta) {
+    if (adjustingScore || !selectedScorePlayerId) return;
+    adjustingScore = true;
     errorMsg.textContent = "";
     try {
-      const res = await fetch("/api/player/penalize", {
+      const res = await fetch("/api/player/adjust-score", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Host-Key": hostKey },
-        body: JSON.stringify({ player_id: selectedPenaltyPlayerId, points: points }),
+        body: JSON.stringify({ player_id: selectedScorePlayerId, delta: delta }),
       });
       if (!res.ok) {
         const data = await res.json();
-        errorMsg.textContent = errorDetailText(data, "שגיאה בהורדת ניקוד");
+        errorMsg.textContent = errorDetailText(data, "שגיאה בעריכת ניקוד");
       }
     } catch (e) {
       errorMsg.textContent = "שגיאת תקשורת עם השרת";
     } finally {
-      penalizing = false;
-      closePenaltyModal();
+      adjustingScore = false;
+      closeScoreModal();
       await poll();
     }
   }
@@ -412,12 +454,12 @@
   nextRoundBtn.addEventListener("click", () => startRound(nextQuestionInput.value));
   resetBtn.addEventListener("click", resetGame);
 
-  penaltyBtn.addEventListener("click", openPenaltyModal);
-  penaltyCancel1.addEventListener("click", closePenaltyModal);
-  penaltyCancel2.addEventListener("click", closePenaltyModal);
-  penaltyPointsBtns.forEach((btn) => {
-    btn.addEventListener("click", () => applyPenalty(parseInt(btn.dataset.points, 10)));
-  });
+  editScoreBtn.addEventListener("click", openScoreModal);
+  scoreCancel1.addEventListener("click", closeScoreModal);
+  scoreCancel2.addEventListener("click", closeScoreModal);
+  scoreCancel3.addEventListener("click", closeScoreModal);
+  scoreManualBtn.addEventListener("click", showManualStep);
+  scoreBackBtn.addEventListener("click", showQuickStep);
 
   if (hostKey) {
     showHostScreen();
